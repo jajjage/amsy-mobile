@@ -133,7 +133,10 @@ export const LockScreen: React.FC<LockScreenProps> = ({ onUnlock }) => {
             </View>
 
             <Pressable
-              onPress={() => logoutMutation.mutate()}
+              onPress={() => {
+                onUnlock();
+                logoutMutation.mutate();
+              }}
               style={({ pressed }) => [
                 styles.logoutButton,
                 { opacity: pressed ? 0.7 : 1 },

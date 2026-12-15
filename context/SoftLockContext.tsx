@@ -100,6 +100,17 @@ export function SoftLockProvider({ children }: { children: React.ReactNode }) {
     };
   }, [user, isEnabled, isInitialized]);
 
+  // Never retain a lock overlay after the authenticated user is cleared.
+  useEffect(() => {
+    if (user || !isLocked) return;
+
+    setIsLocked(false);
+    backgroundTime.current = null;
+    void AsyncStorage.removeItem(SOFT_LOCK_STATE_KEY).catch((error) => {
+      console.error('[SoftLock] Failed to clear lock after logout', error);
+    });
+  }, [isLocked, user]);
+
   const lock = async () => {
     setIsLocked(true);
     await AsyncStorage.setItem(SOFT_LOCK_STATE_KEY, 'locked');

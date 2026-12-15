@@ -113,7 +113,7 @@ function AppInitializer() {
     installReferrerService.captureInstallReferrerOnce().catch(() => {});
   }, []);
   
-  return <LoadingOverlay visible={isLoading} />;
+  return <LoadingOverlay visible={isLoading} sessionSkeleton />;
 }
 
 export default function RootLayout() {

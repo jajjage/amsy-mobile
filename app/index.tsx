@@ -1,8 +1,8 @@
 import { useAuth } from "@/hooks/useAuth";
+import { SessionLoadingSkeleton } from "@/components/SessionLoadingSkeleton";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Redirect } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
 
 const ONBOARDING_KEY = "@amsy_onboarding_complete";
 
@@ -24,11 +24,7 @@ export default function Index() {
   };
 
   if (isLoading || onboardingComplete === null) {
-    return (
-      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-        <ActivityIndicator size="large" color="#2dd4bf" />
-      </View>
-    );
+    return <SessionLoadingSkeleton />;
   }
 
   // Priority 1: Onboarding not complete -> Go to Onboarding

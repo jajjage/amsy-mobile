@@ -3,6 +3,7 @@ import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from "ax
 import { tokenStorage, userStorage } from "./secure-store";
 
 const BASE_URL = process.env.EXPO_PUBLIC_AUTH_URL || "http://10.152.118.138:3000/api/v1";
+const REQUEST_TIMEOUT_MS = 15000;
 
 /**
  * Session expiry callback - set by AuthContext
@@ -71,6 +72,12 @@ const looksLikeAuthSessionFailure = (error: unknown): boolean => {
     );
   }
 
+  // The refresh middleware currently reports an invalid/expired refresh
+  // token as HTTP 400. Treat that explicit backend response as terminal.
+  if (status === 400) {
+    return message.includes("refresh token") && (message.includes("invalid") || message.includes("expired"));
+  }
+
   if (status === 404) {
     return message.includes("user not found") || message.includes("account not found") || message.includes("user deleted");
   }
@@ -86,6 +93,9 @@ const expireSession = async (reason: string) => {
 
 // Request: Add Authorization header
 apiClient.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
+  if (config.url?.includes("/user/profile/me")) {
+    config.timeout = REQUEST_TIMEOUT_MS;
+  }
   const token = await tokenStorage.getAccessToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -120,6 +130,7 @@ apiClient.interceptors.response.use(
 
     if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
       if (isRefreshing) {
+        originalRequest._retry = true;
         return new Promise((resolve, reject) => {
           failedQueue.push({ resolve, reject });
         }).then(() => apiClient(originalRequest));
@@ -140,7 +151,7 @@ apiClient.interceptors.response.use(
 
         const response = await axios.post(`${BASE_URL}/mobile/auth/refresh`, {
           refreshToken,
-        });
+        }, { timeout: REQUEST_TIMEOUT_MS });
         
         console.log("[api-client] Token refresh successful, response:", response.data);
         
@@ -190,7 +201,7 @@ apiClient.interceptors.response.use(
         processQueue(refreshError);
         isRefreshing = false;
 
-        if (looksLikeAuthSessionFailure(refreshError)) {
+        if (looksLikeAuthSessionFailure(refreshError) || (refreshError instanceof Error && refreshError.message === "No refresh token available")) {
           await expireSession("refresh-token-invalid");
         } else if (isNetworkOrTemporaryError(refreshError)) {
           console.warn("[api-client] Refresh failed due to temporary/network issue; preserving session");

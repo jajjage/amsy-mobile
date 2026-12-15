@@ -1,4 +1,5 @@
 import { useTheme } from "@/context/ThemeContext";
+import { SessionLoadingSkeleton } from "@/components/SessionLoadingSkeleton";
 import React, { useEffect } from "react";
 import { Image, ImageRequireSource, Modal, StyleSheet, View } from "react-native";
 import Animated, {
@@ -20,6 +21,7 @@ interface LoadingLogoProps {
   message?: string | null;
   /** dim background - IGNORED in this version */
   dimBackground?: boolean;
+  sessionSkeleton?: boolean;
 }
 
 /**
@@ -31,6 +33,7 @@ export function LoadingOverlay({
   visible,
   diameter = 80,
   logo = require("@/assets/images/logo-3.png"),
+  sessionSkeleton = false,
 }: LoadingLogoProps) {
   const { colors } = useTheme();
   const scale = useSharedValue(1);
@@ -56,6 +59,9 @@ export function LoadingOverlay({
   });
 
   if (!visible) return null;
+  if (sessionSkeleton) {
+    return <Modal visible transparent animationType="fade" statusBarTranslucent><SessionLoadingSkeleton /></Modal>;
+  }
 
   // Background circle size includes extra padding so logo isn't cramped
   const containerSize = diameter + 50; 
