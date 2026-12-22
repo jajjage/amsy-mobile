@@ -1,10 +1,8 @@
 import { useAuth } from '@/hooks/useAuth';
-import { userService } from '@/services/user.service';
-import { useMutation } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
-import { Check, Copy, RefreshCw, Share as ShareIcon, X } from 'lucide-react-native';
-import React, { useEffect } from 'react';
-import { ActivityIndicator, Modal, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Check, Copy, Share as ShareIcon, X } from 'lucide-react-native';
+import React from 'react';
+import { Modal, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { toast } from 'sonner-native';
 
 interface AddMoneyModalProps {
@@ -20,7 +18,7 @@ type DisplayVirtualAccount = {
 };
 
 export function AddMoneyModal({ isVisible, onClose }: AddMoneyModalProps) {
-  const { user, refetch } = useAuth();
+  const { user } = useAuth();
   const [copiedAccount, setCopiedAccount] = React.useState<string | null>(null);
   const virtualAccounts = React.useMemo<DisplayVirtualAccount[]>(() => {
     if (!user) return [];
@@ -49,31 +47,6 @@ export function AddMoneyModal({ isVisible, onClose }: AddMoneyModalProps) {
     return [];
   }, [user]);
   const hasVirtualAccount = virtualAccounts.length > 0;
-
-  // Mutation to create virtual account
-  const { mutate: createVirtualAccount, isPending, isError } = useMutation({
-    mutationFn: async () => {
-      // Endpoint requires empty object payload
-      return await userService.createVirtualAccount({});
-    },
-    onSuccess: async () => {
-      // Refetch user to get the new account details
-      await refetch();
-      toast.success('Unique account created successfully');
-    },
-    onError: (error) => {
-        // @ts-ignore
-      const message = error?.response?.data?.message || 'Failed to create account';
-      toast.error(message);
-    }
-  });
-
-  // Effect to trigger creation if user doesn't have an account
-  useEffect(() => {
-    if (isVisible && user && !hasVirtualAccount && !isPending && !isError) {
-      createVirtualAccount();
-    }
-  }, [createVirtualAccount, hasVirtualAccount, isError, isPending, isVisible, user]);
 
   const handleCopy = async (account: DisplayVirtualAccount) => {
     if (account.accountNumber) {
@@ -172,28 +145,9 @@ export function AddMoneyModal({ isVisible, onClose }: AddMoneyModalProps) {
                 </View>
               </View>
             ) : (
-               // Account Missing / Creating View
               <View style={styles.loadingState}>
-                {isError ? (
-                     <View style={{alignItems: 'center'}}>
-                         <Text style={styles.errorText}>Failed to create account.</Text>
-                         <TouchableOpacity onPress={() => createVirtualAccount()} style={styles.retryButton}>
-                             <Text style={styles.retryText}>Retry</Text>
-                             <RefreshCw size={16} color="#FFF" />
-                         </TouchableOpacity>
-                     </View>
-                ) : (
-                    <>
-                        <ActivityIndicator size="large" color="#2dd4bf" />
-                        <Text style={styles.loadingText}>
-                        Creating your unique virtual account...
-                        </Text>
-                        <Text style={styles.subLoadingText}>
-                        This allows you to receive automated bank transfers directly to your wallet.
-                        </Text>
-                    </>
-                )}
-                
+                <Text style={styles.loadingText}>Generate your account number first</Text>
+                <Text style={styles.subLoadingText}>Enter your BVN or NIN on the dashboard balance card.</Text>
               </View>
             )}
           </ScrollView>

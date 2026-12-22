@@ -144,7 +144,8 @@ export const userService = {
   ): Promise<CreateVirtualAccountResponse> => {
     const response = await apiClient.post<CreateVirtualAccountResponse>(
       "/user/virtual-account",
-      data
+      data,
+      { timeout: 120000 }
     );
     return response.data;
   },

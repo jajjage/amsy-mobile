@@ -1,3 +1,6 @@
+import { useAuth } from "@/hooks/useAuth";
+import { userService } from "@/services/user.service";
+import { ActivityIndicator, TextInput } from "react-native";
 // components/dashboard/BalanceCard.tsx
 import { useTheme } from "@/context/ThemeContext";
 import * as Clipboard from "expo-clipboard";
@@ -31,6 +34,26 @@ export function BalanceCard({
   virtualAccountName,
 }: BalanceCardProps) {
   const { colors } = useTheme();
+  const { user, refetch } = useAuth();
+  const [idType, setIdType] = React.useState<"bvn" | "nin">("bvn");
+  const [idNumber, setIdNumber] = React.useState("");
+  const [creating, setCreating] = React.useState(false);
+  const [creationError, setCreationError] = React.useState(false);
+  const generateAccount = async () => {
+    if (idNumber.length !== 11 || creating) return;
+    setCreating(true);
+    setCreationError(false);
+    try {
+      await userService.createVirtualAccount(idType === "bvn" ? { bvn: idNumber } : { nin: idNumber });
+      setIdNumber("");
+      toast.success("Virtual account created successfully");
+      await refetch();
+    } catch {
+      setCreationError(true);
+    } finally {
+      setCreating(false);
+    }
+  };
 
   const formatCurrency = (amount: number) => {
     return amount.toLocaleString("en-NG", {
@@ -46,6 +69,33 @@ export function BalanceCard({
       description: "Virtual Account Number copied to clipboard",
     });
   };
+
+  if (!virtualAccountNumber) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.primary, gap: 10 }]}>
+        <Text style={{ color: "#fff", fontSize: 18, fontWeight: "700" }}>Generate your account number</Text>
+        <Text style={{ color: "#fff" }}>Enter your BVN or NIN to create a deposit account.</Text>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          {(["bvn", "nin"] as const).map((type) => (
+            <Pressable key={type} accessibilityRole="button" accessibilityState={{ selected: idType === type }}
+              disabled={creating} onPress={() => { setIdType(type); setIdNumber(""); setCreationError(false); }}
+              style={{ padding: 9, borderRadius: 12, backgroundColor: idType === type ? "rgba(255,255,255,0.35)" : "rgba(255,255,255,0.15)" }}>
+              <Text style={{ color: "#fff", fontWeight: "700" }}>{type.toUpperCase()}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <TextInput accessibilityLabel={idType.toUpperCase()} placeholder={"Enter 11 digit " + idType.toUpperCase()}
+          keyboardType="number-pad" maxLength={11} editable={!creating} value={idNumber}
+          onChangeText={(value) => setIdNumber(value.replace(/\D/g, "").slice(0, 11))}
+          style={{ backgroundColor: "#fff", color: "#111", padding: 10, borderRadius: 8 }} />
+        <Pressable accessibilityRole="button" disabled={creating || idNumber.length !== 11} onPress={generateAccount}
+          style={{ padding: 12, borderRadius: 8, alignItems: "center", backgroundColor: "rgba(255,255,255,0.25)", opacity: creating || idNumber.length !== 11 ? 0.65 : 1 }}>
+          {creating ? <ActivityIndicator color="#fff" /> : <Text style={{ color: "#fff", fontWeight: "700" }}>Generate account number</Text>}
+        </Pressable>
+        {creationError && <Text accessibilityRole="alert" style={{ color: "#fff" }}>Account creation failed. Check your details and try again.</Text>}
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.container, { backgroundColor: colors.primary }]}>
@@ -107,6 +157,26 @@ export function BalanceCard({
           </View>
         </Pressable>
       )}
+      {user?.virtualAccounts?.filter((account) =>
+        account.accountNumber && account.accountNumber !== virtualAccountNumber
+      ).map((account) => (
+        <Pressable key={account.id || account.accountNumber} style={styles.prominentVaContainer}
+          accessibilityRole="button" accessibilityLabel={"Copy " + (account.bankName || "deposit") + " account"}
+          onPress={async () => {
+            await Clipboard.setStringAsync(account.accountNumber);
+            toast.success("Account number copied!");
+          }}>
+          <View style={styles.vaInfoLeft}>
+            <Text style={styles.vaBankAndNumberText}>
+              {account.bankName || "Deposit account"} · <Text style={styles.vaNumberHighlight}>{account.accountNumber}</Text>
+            </Text>
+          </View>
+          <View style={styles.copyBadge}>
+            <Copy size={14} color="#FFFFFF" />
+            <Text style={styles.copyBadgeText}>Copy</Text>
+          </View>
+        </Pressable>
+      ))}
     </View>
   );
 }

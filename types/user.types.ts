@@ -143,14 +143,17 @@ export interface TopupResponse {
 }
 
 // ============= Virtual Account Types =============
-export interface CreateVirtualAccountRequest {
-  bvn?: string;
-}
+export type CreateVirtualAccountRequest =
+  | { bvn: string; nin?: never }
+  | { nin: string; bvn?: never };
 
 export interface CreateVirtualAccountResponse {
   success: boolean;
   message: string;
   data: {
-    virtualAccountId: string;
+    virtualAccountIds: string[];
+    accountNumbers: string[];
+    customerId: string;
+    provider: string;
   };
 }
